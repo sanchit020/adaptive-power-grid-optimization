@@ -1,0 +1,6 @@
+node,demand,priority
+C1,45,Medium
+C2,40,Low
+C3,50,Medium
+I1,70,Critical
+I2,55,High
