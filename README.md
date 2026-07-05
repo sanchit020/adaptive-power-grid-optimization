@@ -39,7 +39,7 @@ The optimization engine computes the maximum deliverable power while respecting 
 
 ## Home
 
-![Home](assets/dashboard-home.png)
+![Home](assets/dashboard-home.png.png)
 
 ---
 
@@ -47,7 +47,7 @@ The optimization engine computes the maximum deliverable power while respecting 
 
 Provides an overview of network size, demand satisfaction, maximum power flow, and overall grid performance.
 
-![Grid Summary](assets/grid-summary.png)
+![Grid Summary](assets/grid-summary..png)
 
 ---
 
