@@ -76,18 +76,12 @@ class PlanningView:
 
         current_capacity = selected_edge[3]
 
-        new_capacity = st.slider(
-
+        new_capacity=st.slider(
             "New Capacity (MW)",
-
-            min_value=current_capacity,
-
-            max_value=current_capacity + 100,
-
-            value=current_capacity + 20,
-
-            step=5
-
+            min_value=float(current_capacity),
+            max_value=float(current_capacity*3),
+            value=float(current_capacity),
+            step=10.0
         )
 
         if st.button(

@@ -1,13 +1,13 @@
-id,name,type,x,y
-G1,Generator-1,generator,0,5
-G2,Generator-2,generator,0,1
-S1,Substation-1,substation,2,5
-S2,Substation-2,substation,4,6
-S3,Substation-3,substation,4,3
-S4,Substation-4,substation,6,5
-S5,Substation-5,substation,6,2
-C1,City-1,consumer,8,6
-C2,City-2,consumer,8,4
-C3,City-3,consumer,8,2
-I1,Industry-1,consumer,10,5
-I2,Industry-2,consumer,10,2
+id,name,type,capacity,x,y
+G1,North Plant,generator,170,-4,3
+G2,South Plant,generator,130,4,3
+S1,Substation-1,substation,0,2,5
+S2,Substation-2,substation,0,4,6
+S3,Substation-3,substation,0,4,3
+S4,Substation-4,substation,0,6,5
+S5,Substation-5,substation,0,6,2
+C1,City-1,consumer,0,8,6
+C2,City-2,consumer,0,8,4
+C3,City-3,consumer,0,8,2
+I1,Industry-1,consumer,0,10,5
+I2,Industry-2,consumer,0,10,2

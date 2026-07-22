@@ -1,42 +1,49 @@
-"""
-graph_builder.py
-
-Builds the power grid graph.
-"""
-
 import networkx as nx
 
-
 class PowerGrid:
-
-    def __init__(self, nodes_df, edges_df):
-
-        self.graph = nx.DiGraph(
+    def __init__(self,nodes_df,edges_df):
+        self.graph=nx.DiGraph(
             name="Adaptive Power Grid"
         )
 
-        self.nodes_df = nodes_df
-        self.edges_df = edges_df
+        self.nodes_df=nodes_df.copy()
+        self.edges_df=edges_df.copy()
 
         self._build_graph()
 
     def _build_graph(self):
-
-        for _, row in self.nodes_df.iterrows():
-
+        for _,row in self.nodes_df.iterrows():
             self.graph.add_node(
                 row["id"],
                 name=row["name"],
                 type=row["type"],
-                pos=(row["x"], row["y"])
+                capacity=float(row["capacity"]),
+                pos=(
+                    float(row["x"]),
+                    float(row["y"])
+                )
             )
 
-        for _, row in self.edges_df.iterrows():
+        for _,row in self.edges_df.iterrows():
+            source=row["source"]
+            target=row["target"]
+
+            if source not in self.graph:
+                raise ValueError(
+                    f"Unknown source node: {source}"
+                )
+
+            if target not in self.graph:
+                raise ValueError(
+                    f"Unknown target node: {target}"
+                )
 
             self.graph.add_edge(
-                row["source"],
-                row["target"],
-                capacity=row["capacity"]
+                source,
+                target,
+                capacity=float(
+                    row["capacity"]
+                )
             )
 
     def get_graph(self):
@@ -50,85 +57,90 @@ class PowerGrid:
 
     def generators(self):
         return [
-            n
-            for n, d in self.graph.nodes(data=True)
-            if d["type"] == "generator"
+            node
+            for node,data in self.graph.nodes(
+                data=True
+            )
+            if data["type"]=="generator"
         ]
 
     def substations(self):
         return [
-            n
-            for n, d in self.graph.nodes(data=True)
-            if d["type"] == "substation"
+            node
+            for node,data in self.graph.nodes(
+                data=True
+            )
+            if data["type"]=="substation"
         ]
 
     def consumers(self):
         return [
-            n
-            for n, d in self.graph.nodes(data=True)
-            if d["type"] == "consumer"
+            node
+            for node,data in self.graph.nodes(
+                data=True
+            )
+            if data["type"]=="consumer"
         ]
 
-    def edge_capacity(self, u, v):
+    def edge_capacity(self,u,v):
         return self.graph[u][v]["capacity"]
 
-    def summary(self):
+    def generator_capacity(self,node):
+        if node not in self.graph:
+            return 0
 
-        print("\n========== GRID SUMMARY ==========\n")
+        data=self.graph.nodes[node]
 
-        print(f"Nodes : {self.graph.number_of_nodes()}")
-        print(f"Edges : {self.graph.number_of_edges()}")
+        if data["type"]!="generator":
+            return 0
 
-        print("\nGenerators")
-        print(self.generators())
+        return data["capacity"]
 
-        print("\nSubstations")
-        print(self.substations())
-
-        print("\nConsumers")
-        print(self.consumers())
-
-        print("\n==================================\n")
+    def total_generation_capacity(self):
+        return sum(
+            self.graph.nodes[node]["capacity"]
+            for node in self.generators()
+        )
 
     def node_counts(self):
-
-        generators = 0
-        substations = 0
-        consumers = 0
-
-        for _, data in self.graph.nodes(data=True):
-
-            if data["type"] == "generator":
-                generators += 1
-
-            elif data["type"] == "substation":
-                substations += 1
-
-            elif data["type"] == "consumer":
-                consumers += 1
-
         return {
-
-            "generators": generators,
-
-            "substations": substations,
-
-            "consumers": consumers
-
+            "generators":len(
+                self.generators()
+            ),
+            "substations":len(
+                self.substations()
+            ),
+            "consumers":len(
+                self.consumers()
+            )
         }
 
-
     def total_capacity(self):
-
-        total = 0
-
-        for _, _, data in self.graph.edges(data=True):
-
-            total += data["capacity"]
-
-        return total
-
+        return sum(
+            data["capacity"]
+            for _,_,data in self.graph.edges(
+                data=True
+            )
+        )
 
     def transmission_lines(self):
-
         return self.graph.number_of_edges()
+
+    def summary(self):
+        print("\n========== GRID SUMMARY ==========\n")
+        print(
+            f"Nodes : {self.graph.number_of_nodes()}"
+        )
+        print(
+            f"Edges : {self.graph.number_of_edges()}"
+        )
+        print(
+            f"Generation Capacity : {self.total_generation_capacity()} MW"
+        )
+        print("\nGenerators")
+        print(self.generators())
+        print("\nSubstations")
+        print(self.substations())
+        print("\nConsumers")
+        print(self.consumers())
+        print("\n==================================\n")

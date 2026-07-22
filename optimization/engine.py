@@ -1,13 +1,3 @@
-"""
-engine.py
-
-Core optimization engine for the Adaptive Power Grid.
-Handles:
-- Maximum Flow
-- Network Statistics
-- Bottleneck Analysis
-- Failure Simulation Support
-"""
 
 import networkx as nx
 
@@ -21,7 +11,7 @@ class PowerFlowEngine:
 
         self.original_graph = power_grid.get_graph()
 
-        # Working copy used during simulations
+        # Working copy for simulation and adaptation
         self.graph = self.original_graph.copy()
 
         self.demand = demand_df
@@ -31,8 +21,9 @@ class PowerFlowEngine:
 
         self.failed_edges = []
 
-        self._build_super_nodes()
+        self.generator_status = {}
 
+        self._build_super_nodes()
 
     def _build_super_nodes(self):
 
@@ -43,10 +34,20 @@ class PowerFlowEngine:
 
             if data["type"] == "generator":
 
+                generator_capacity = int(
+                    data.get("capacity", 0)
+                )
+
+                self.generator_status[node] = {
+                    "capacity": generator_capacity,
+                    "available": generator_capacity,
+                    "online": True
+                }
+
                 self.graph.add_edge(
                     self.SUPER_SOURCE,
                     node,
-                    capacity=999999
+                    capacity=generator_capacity
                 )
 
         for _, row in self.demand.iterrows():
@@ -69,29 +70,41 @@ class PowerFlowEngine:
 
         return self.flow_value
 
-
     def statistics(self):
 
-        total_demand = int(self.demand["demand"].sum())
+        total_demand = int(
+            self.demand["demand"].sum()
+        )
 
         delivered = self.flow_value
 
-        unsatisfied = total_demand - delivered
+        unsatisfied = max(
+            0,
+            total_demand - delivered
+        )
 
-        efficiency = (delivered / total_demand) * 100
+        efficiency = (
+            (delivered / total_demand) * 100
+            if total_demand > 0
+            else 100
+        )
 
         return {
-
             "total_demand": total_demand,
-
             "power_delivered": delivered,
-
             "unsatisfied": unsatisfied,
-
             "efficiency": efficiency
-
         }
 
+    def supply_deficit(self):
+
+        stats = self.statistics()
+
+        return max(
+            0,
+            stats["total_demand"]
+            - stats["power_delivered"]
+        )
 
     def bottlenecks(self):
 
@@ -107,9 +120,16 @@ class PowerFlowEngine:
 
             capacity = data["capacity"]
 
-            flow = self.flow_dict.get(u, {}).get(v, 0)
+            flow = self.flow_dict.get(
+                u,
+                {}
+            ).get(v, 0)
 
-            utilization = (flow / capacity) * 100 if capacity else 0
+            utilization = (
+                (flow / capacity) * 100
+                if capacity > 0
+                else 0
+            )
 
             remaining = capacity - flow
 
@@ -126,21 +146,13 @@ class PowerFlowEngine:
                 risk = "LOW"
 
             report.append({
-
                 "source": u,
-
                 "target": v,
-
                 "capacity": capacity,
-
                 "flow": flow,
-
                 "remaining": remaining,
-
                 "utilization": utilization,
-
                 "risk": risk
-
             })
 
         report.sort(
@@ -150,28 +162,72 @@ class PowerFlowEngine:
 
         return report
 
+    def congested_lines(
+        self,
+        threshold=90
+    ):
 
-    def disable_line(self, source, target):
+        return [
 
-        if self.graph.has_edge(source, target):
+            line
 
-            capacity = self.graph[source][target]["capacity"]
+            for line in self.bottlenecks()
+
+            if line["utilization"] >= threshold
+
+        ]
+
+    def has_overload(
+        self,
+        threshold=95
+    ):
+
+        return len(
+            self.congested_lines(
+                threshold
+            )
+        ) > 0
+    
+    def disable_line(
+        self,
+        source,
+        target
+    ):
+
+        if self.graph.has_edge(
+            source,
+            target
+        ):
+
+            capacity = self.graph[
+                source
+            ][target]["capacity"]
 
             self.failed_edges.append(
-                (source, target, capacity)
+                (
+                    source,
+                    target,
+                    capacity
+                )
             )
 
-            self.graph.remove_edge(source, target)
+            self.graph.remove_edge(
+                source,
+                target
+            )
 
-
-    def restore_line(self, source, target, capacity):
+    def restore_line(
+        self,
+        source,
+        target,
+        capacity
+    ):
 
         self.graph.add_edge(
             source,
             target,
             capacity=capacity
         )
-
 
     def restore_all(self):
 
@@ -185,60 +241,36 @@ class PowerFlowEngine:
 
         self.failed_edges.clear()
 
-
     def network_health(self):
 
         stats = self.statistics()
 
         critical = len([
-            x for x in self.bottlenecks()
-            if x["risk"] == "CRITICAL"
+
+            line
+
+            for line in self.bottlenecks()
+
+            if line["risk"] == "CRITICAL"
+
         ])
 
         return {
 
             "health_score": round(
-                stats["efficiency"] - critical * 2,
+                stats["efficiency"]
+                - critical * 2,
                 2
             ),
 
             "critical_lines": critical
-
         }
 
+    def generator_statistics(self):
 
-    def print_summary(self):
+        return self.generator_status
 
-        stats = self.statistics()
 
-        health = self.network_health()
-
-        print("\n========== POWER GRID ==========\n")
-
-        print(f"Maximum Flow       : {stats['power_delivered']} MW")
-
-        print(f"Total Demand       : {stats['total_demand']} MW")
-
-        print(f"Demand Satisfied   : {stats['efficiency']:.2f}%")
-
-        print(f"Unsatisfied Demand : {stats['unsatisfied']} MW")
-
-        print(f"Health Score       : {health['health_score']}")
-
-        print(f"Critical Lines     : {health['critical_lines']}")
-
-        print("\nTop 5 Bottlenecks\n")
-
-        for line in self.bottlenecks()[:5]:
-
-            print(
-                f"{line['source']} -> {line['target']} | "
-                f"{line['flow']}/{line['capacity']} MW | "
-                f"{line['utilization']:.1f}% | "
-                f"{line['risk']}"
-            )
-
-        print("\n===============================\n")
     def node_statistics(self):
 
         generators = 0
@@ -264,8 +296,65 @@ class PowerFlowEngine:
 
             "consumers": consumers,
 
-            "nodes": self.original_graph.number_of_nodes(),
+            "nodes":
+                self.original_graph.number_of_nodes(),
 
-            "edges": self.original_graph.number_of_edges()
-
+            "edges":
+                self.original_graph.number_of_edges()
         }
+
+
+    def print_summary(self):
+
+        stats = self.statistics()
+
+        health = self.network_health()
+
+        print("\n========== POWER GRID ==========\n")
+
+        print(
+            f"Delivered Power : "
+            f"{stats['power_delivered']} MW"
+        )
+
+        print(
+            f"Total Demand : "
+            f"{stats['total_demand']} MW"
+        )
+
+        print(
+            f"Demand Satisfaction : "
+            f"{stats['efficiency']:.2f}%"
+        )
+
+        print(
+            f"Unsatisfied Demand : "
+            f"{stats['unsatisfied']} MW"
+        )
+
+        print(
+            f"Health Score : "
+            f"{health['health_score']}"
+        )
+
+        print(
+            f"Critical Lines : "
+            f"{health['critical_lines']}"
+        )
+
+        print("\nTop Bottlenecks\n")
+
+        for line in self.bottlenecks()[:5]:
+
+            print(
+                f"{line['source']} -> "
+                f"{line['target']} | "
+                f"{line['flow']}/"
+                f"{line['capacity']} MW | "
+                f"{line['utilization']:.1f}% | "
+                f"{line['risk']}"
+            )
+
+        print(
+            "\n===============================\n"
+        )
