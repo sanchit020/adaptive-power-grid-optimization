@@ -569,7 +569,7 @@ adaptive-power-grid-optimization/
 
 ---
 
-## 🛠️ Technology Stack
+##  Technology Stack
 
 | Technology | Purpose |
 |---|---|
